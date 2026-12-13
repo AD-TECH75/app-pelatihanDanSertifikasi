@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src * 'self' data: blob: gap: 'unsafe-inline' 'unsafe-eval'; style-src * 'self' 'unsafe-inline'; media-src *;" />
+  <title>DaftarSertifikasi - Mobile App</title>
+  <link rel="stylesheet" href="css/index.css" />
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <header class="app-header">
+    <div>
+      <h1>DaftarSertifikasi</h1>
+      <span id="network-status" class="status-pill online">Online</span>
+    </div>
+    <button id="btn-logout" class="btn-small hidden" onclick="logoutUser()">Keluar</button>
+  </header>
+
+  <main class="container">
+    <!-- Badge Antrean Offline (Modul 15) -->
+    <div id="sync-badge" class="sync-badge" style="display: none;"></div>
+
+    <!-- Panel Autentikasi Supabase -->
+    <section id="auth-section" class="card">
+      <h3>Masuk Akun Peserta</h3>
+      <p class="muted">Login menggunakan akun Supabase Anda untuk mendaftar pelatihan.</p>
+      <div class="form-group">
+        <input type="email" id="auth-email" placeholder="Email" />
+        <input type="password" id="auth-password" placeholder="Password" />
+      </div>
+      <div class="btn-row">
+        <button class="btn-primary" onclick="loginUser()">Masuk</button>
+        <button class="btn-secondary" onclick="registerUser()">Daftar Baru</button>
+      </div>
+    </section>
+
+    <!-- Info User Aktif -->
+    <section id="user-info" class="card hidden">
+      <div class="user-row">
+        <div>
+          <strong id="user-email-label">-</strong>
+          <div class="muted" style="font-size: 12px;">Siap mendaftar pelatihan (mendukung mode offline)</div>
+        </div>
+        <button class="btn-secondary" onclick="clearFailedOfflineJobs()">Bersihkan Log Gagal</button>
+      </div>
+    </section>
+
+    <!-- Katalog Pelatihan -->
+    <section>
+      <div class="section-header">
+        <h2>Katalog Pelatihan</h2>
+        <button class="btn-small" onclick="refreshKatalog()">Muat Ulang</button>
+      </div>
+      <div id="katalog-list">
+        <p class="muted">Memuat katalog pelatihan...</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Urutan pemuatan script sesuai Modul 15 -->
+  <script src="cordova.js"></script>
+  <script src="js/db.js"></script>
+  <script src="js/offline-logic.js"></script>
+  <script src="js/index.js"></script>
+</body>
+</html>

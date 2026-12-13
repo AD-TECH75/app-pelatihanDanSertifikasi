@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Admin - Manajemen Kelulusan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-4 md:p-8">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Panel Utama Manajemen Kelulusan (Modul 17) -->
+    <div class="bg-white p-6 rounded-xl shadow-md border border-gray-100">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+        <div>
+          <h1 class="text-2xl font-bold text-gray-800">Manajemen Kelulusan &amp; Sertifikat Digital</h1>
+          <p class="text-sm text-gray-600 mt-1">Pilih kelas pelatihan dan tentukan peserta yang berhak mendapatkan sertifikat kompetensi.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="select-pelatihan" class="text-sm font-medium text-gray-700">Kelas:</label>
+          <select id="select-pelatihan" onchange="muatPeserta()" class="border border-gray-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="1">Memuat daftar kelas...</option>
+          </select>
+          <button onclick="muatPeserta()" class="bg-gray-800 hover:bg-gray-900 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabel Daftar Peserta -->
+      <div class="overflow-x-auto">
+        <table class="min-w-full bg-white border border-gray-200 rounded-lg overflow-hidden">
+          <thead>
+            <tr class="bg-gray-800 text-white text-left text-xs uppercase tracking-wider">
+              <th class="py-3 px-4">ID Pendaftaran</th>
+              <th class="py-3 px-4">Peserta</th>
+              <th class="py-3 px-4">Nama Kelas</th>
+              <th class="py-3 px-4">Status Bayar</th>
+              <th class="py-3 px-4">Nilai Akhir</th>
+              <th class="py-3 px-4">Status Lulus</th>
+              <th class="py-3 px-4 text-center">Aksi Pembuatan Sertifikat</th>
+            </tr>
+          </thead>
+          <tbody id="tabel-peserta" class="text-gray-700 text-sm">
+            <tr class="border-b border-gray-200">
+              <td class="py-6 px-4 text-center text-gray-500" colspan="7">Memuat data peserta...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel Monitoring Dead Letter Queue / Failed Jobs (Modul 8) -->
+    <div class="bg-white p-6 rounded-xl shadow-md border border-gray-100">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-lg font-bold text-gray-800">Antrean Cetak Gagal (Dead Letter Queue)</h2>
+          <p class="text-xs text-gray-500">Menampilkan log kegagalan worker PDF agar admin dapat memicu cetak ulang (retry).</p>
+        </div>
+        <button onclick="muatFailedJobs()" class="text-xs bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold px-3 py-1.5 rounded-lg">
+          Muat Ulang Log
+        </button>
+      </div>
+      <div id="failed-jobs-container" class="text-sm text-gray-500">Memuat data...</div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3000/api';
+    let currentPelatihanId = 1;
+
+    async function muatDaftarPelatihan() {
+      const select = document.getElementById('select-pelatihan');
+      try {
+        const res = await axios.get(`${API_URL}/admin/pelatihan`);
+        const list = res.data.data || [];
+        if (list.length === 0) {
+          select.innerHTML = '<option value="1">Belum ada pelatihan</option>';
+          return;
+        }
+        select.innerHTML = list
+          .map((k) => `<option value="${k.id}">#${k.id} - ${k.judul} (Sisa: ${k.kuota_sisa}/${k.kuota_maksimal})</option>`)
+          .join('');
+        currentPelatihanId = Number(select.value);
+      } catch (err) {
+        select.innerHTML = '<option value="1">Pelatihan #1 (Default)</option>';
+      }
+    }
+
+    // 1. Fungsi memuat data peserta dari MySQL
+    async function muatPeserta() {
+      const select = document.getElementById('select-pelatihan');
+      currentPelatihanId = Number(select.value || 1);
+      const tbody = document.getElementById('tabel-peserta');
+
+      try {
+        const response = await axios.get(`${API_URL}/admin/pelatihan/${currentPelatihanId}/peserta`);
+        const pesertaList = response.data.data || [];
+        tbody.innerHTML = '';
+
+        if (pesertaList.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-gray-500">Tidak ada peserta pada kelas ini.</td></tr>`;
+          return;
+        }
+
+        pesertaList.forEach((p) => {
+          const nama = p.nama_peserta || 'Peserta Sertifikasi';
+          const email = p.email_peserta || 'peserta@email.com';
+          const isLulus = p.status_lulus === 'lulus';
+          const safeJudul = String(p.judul_pelatihan || '').replace(/'/g, "\\'");
+          const safeNama = String(nama).replace(/'/g, "\\'");
+          const safeEmail = String(email).replace(/'/g, "\\'");
+
+          tbody.innerHTML += `
+            <tr class="border-b border-gray-200 hover:bg-gray-50">
+              <td class="py-3 px-4 font-mono text-xs">${String(p.pendaftaran_id).substring(0, 8)}...</td>
+              <td class="py-3 px-4">
+                <div class="font-semibold text-gray-800">${nama}</div>
+                <div class="text-xs text-gray-400">${email}</div>
+              </td>
+              <td class="py-3 px-4">${p.judul_pelatihan}</td>
+              <td class="py-3 px-4">
+                <span class="px-2 py-1 rounded text-xs font-semibold ${
+                  p.status_bayar === 'lunas' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'
+                }">
+                  ${String(p.status_bayar || 'pending').toUpperCase()}
+                </span>
+              </td>
+              <td class="py-3 px-4">
+                <input type="number" min="0" max="100" step="0.5" id="nilai-${p.pendaftaran_id}" value="${p.nilai_akhir}"
+                  class="w-20 border rounded px-2 py-1 text-center" ${isLulus ? 'disabled' : ''}>
+              </td>
+              <td class="py-3 px-4">
+                <span class="capitalize font-medium ${isLulus ? 'text-green-600' : 'text-gray-500'}">
+                  ${String(p.status_lulus || 'belum_mulai').replace('_', ' ')}
+                </span>
+              </td>
+              <td class="py-3 px-4 text-center">
+                ${
+                  isLulus
+                    ? `<span class="text-xs text-blue-600 font-semibold bg-blue-50 px-2.5 py-1 rounded border border-blue-200">Sertifikat Diproses</span>`
+                    : `<button onclick="prosesKelulusan('${p.pendaftaran_id}', '${p.supabase_user_id}', '${safeJudul}', '${safeNama}', '${safeEmail}')"
+                        class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-1.5 px-3 rounded text-xs transition duration-200">
+                        Nyatakan Lulus &amp; Cetak
+                      </button>`
+                }
+              </td>
+            </tr>
+          `;
+        });
+      } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-red-500">Gagal mengambil data peserta dari server backend (${API_URL}). Pastikan backend &amp; MySQL aktif.</td></tr>`;
+      }
+    }
+
+    // 2. Fungsi memicu kelulusan dan mengirim tugas cetak ke antrean Redis
+    async function prosesKelulusan(pendaftaranId, userId, judulPelatihan, nama, email) {
+      const nilaiInput = document.getElementById(`nilai-${pendaftaranId}`).value;
+      if (nilaiInput === '' || Number(nilaiInput) < 0 || Number(nilaiInput) > 100) {
+        alert('Harap masukkan nilai akhir yang valid (0 - 100)!');
+        return;
+      }
+
+      if (!confirm(`Apakah Anda yakin ingin menyatakan ${nama} LULUS dan mencetak sertifikat digitalnya?`)) {
+        return;
+      }
+
+      try {
+        const response = await axios.post(`${API_URL}/admin/kelulusan/proses`, {
+          pendaftaran_id: pendaftaranId,
+          supabase_user_id: userId,
+          mysql_pelatihan_id: currentPelatihanId,
+          judul_pelatihan: judulPelatihan,
+          nama_peserta: nama,
+          email_peserta: email,
+          nilai_akhir: parseFloat(nilaiInput)
+        });
+
+        if (response.data.success) {
+          alert(response.data.message);
+          muatPeserta();
+        }
+      } catch (error) {
+        alert('Gagal memproses pengiriman antrean sertifikat.');
+      }
+    }
+
+    async function muatFailedJobs() {
+      const el = document.getElementById('failed-jobs-container');
+      try {
+        const res = await axios.get(`${API_URL}/admin/failed-jobs`);
+        const jobs = res.data.data || [];
+        if (jobs.length === 0) {
+          el.innerHTML = '<p class="text-green-600 text-xs">Tidak ada antrean gagal saat ini.</p>';
+          return;
+        }
+        el.innerHTML = jobs
+          .map(
+            (j) => `
+            <div class="flex items-center justify-between border border-red-100 bg-red-50 rounded-lg p-3 mb-2">
+              <div class="text-xs">
+                <div class="font-semibold text-red-700">Job #${j.id} - ${j.error_message || 'Unknown error'}</div>
+                <div class="text-gray-500 font-mono truncate max-w-2xl">${j.payload}</div>
+              </div>
+              <button onclick="retryFailedJob(${j.id})" class="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded">
+                Retry
+              </button>
+            </div>
+          `
+          )
+          .join('');
+      } catch (err) {
+        el.innerHTML = '<p class="text-xs text-gray-400">Tidak dapat memuat failed_jobs (backend offline).</p>';
+      }
+    }
+
+    async function retryFailedJob(id) {
+      try {
+        const res = await axios.post(`${API_URL}/admin/failed-jobs/${id}/retry`);
+        alert(res.data.message);
+        muatFailedJobs();
+      } catch (err) {
+        alert('Gagal mengirim ulang job.');
+      }
+    }
+
+    window.onload = async () => {
+      await muatDaftarPelatihan();
+      await muatPeserta();
+      await muatFailedJobs();
+    };
+  </script>
+</body>
+</html>

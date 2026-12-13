@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<widget id="com.sertifikasi.app" version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0">
+    <name>DaftarSertifikasi</name>
+    <description>Aplikasi Mobile Pendaftaran Pelatihan &amp; Sertifikasi Offline-First (Modul 4, 12, 15)</description>
+    <author email="admin@sertifikasi.id" href="https://sertifikasi.id">Tim Sertifikasi</author>
+    <content src="index.html" />
+    <allow-intent href="http://*/*" />
+    <allow-intent href="https://*/*" />
+    <access origin="*" />
+    <preference name="AndroidInsecureFileModeEnabled" value="true" />
+</widget>

@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Verifikasi Sertifikat Resmi</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen flex items-center justify-center p-4">
+  <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden border border-gray-100">
+    <!-- Header Atas -->
+    <div class="bg-gray-900 p-6 text-center text-white">
+      <h2 class="text-xl font-bold tracking-wide">VERIFIKASI DIGITAL</h2>
+      <p class="text-xs text-gray-400 mt-1">Sistem Validasi Sertifikat Kompetensi Resmi</p>
+    </div>
+
+    <!-- Konten Utama (Status Pengecekan) -->
+    <div class="p-6 text-center" id="status-container">
+      <p class="text-gray-500 animate-pulse">Sedang memvalidasi tanda tangan digital...</p>
+    </div>
+
+    <!-- Form Cek Manual jika dibuka tanpa query ?token= -->
+    <div class="px-6 pb-6 border-t border-gray-100 pt-4">
+      <form onsubmit="cekTokenManual(event)" class="flex gap-2">
+        <input
+          type="text"
+          id="input-token"
+          placeholder="Masukkan token verifikasi (misal: v1_...)"
+          class="flex-1 border border-gray-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-gray-800"
+        />
+        <button
+          type="submit"
+          class="bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
+        >
+          Cek
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://localhost:3000/api';
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialToken = urlParams.get('token');
+
+    function cekTokenManual(event) {
+      event.preventDefault();
+      const inputVal = document.getElementById('input-token').value.trim();
+      if (!inputVal) return;
+      const newUrl = `${window.location.pathname}?token=${encodeURIComponent(inputVal)}`;
+      window.history.replaceState({}, '', newUrl);
+      jalankanVerifikasi(inputVal);
+    }
+
+    async function jalankanVerifikasi(token) {
+      const container = document.getElementById('status-container');
+
+      if (!token) {
+        tampilkanGagal(container, 'Token verifikasi tidak valid atau tidak disertakan. Pindai QR Code pada sertifikat atau masukkan token di bawah.');
+        return;
+      }
+
+      document.getElementById('input-token').value = token;
+      container.innerHTML = '<p class="text-gray-500 animate-pulse">Sedang memvalidasi tanda tangan digital...</p>';
+
+      try {
+        // Tembak API publik untuk mengecek ke MongoDB (+ Audit Trail di Modul 10 & 18)
+        const response = await axios.get(`${API_URL}/public/verify/${encodeURIComponent(token)}`);
+        const resData = response.data;
+
+        if (resData.success) {
+          const cert = resData.data;
+          const tanggalFormat = new Date(cert.issued_at).toLocaleDateString('id-ID', {
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric'
+          });
+
+          container.innerHTML = `
+            <!-- Ikon Centang Hijau -->
+            <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-green-100 mb-4">
+              <svg class="h-10 w-10 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7" />
+              </svg>
+            </div>
+            <h3 class="text-lg font-bold text-green-600 mb-1">${resData.message}</h3>
+            <p class="text-xs text-gray-400 mb-6">ID Seri: ${cert.certificate_number}</p>
+
+            <!-- Detail Metadata Snapshot dari MongoDB -->
+            <div class="bg-gray-50 rounded-xl p-4 text-left space-y-3 border border-gray-100 text-sm mb-6">
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Nama Pemilik</span>
+                <span class="font-semibold text-gray-800">${cert.recipient_name}</span>
+              </div>
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Program Pelatihan</span>
+                <span class="font-semibold text-gray-800">${cert.course_title}</span>
+              </div>
+              <div>
+                <span class="block text-xs text-gray-400 font-medium">Tanggal Diterbitkan</span>
+                <span class="font-semibold text-gray-800">${tanggalFormat}</span>
+              </div>
+            </div>
+
+            <!-- Tombol Download Salinan PDF Resmi -->
+            <a href="${cert.download_url}" target="_blank"
+              class="inline-block w-full bg-gray-900 hover:bg-gray-800 text-white font-bold py-2.5 px-4 rounded-xl text-sm transition duration-200 shadow-md">
+              Unduh Salinan PDF Resmi
+            </a>
+          `;
+        }
+      } catch (error) {
+        const pesanError =
+          error.response && error.response.data && error.response.data.message
+            ? error.response.data.message
+            : 'Koneksi server terputus.';
+        tampilkanGagal(container, pesanError);
+      }
+    }
+
+    function tampilkanGagal(element, pesan) {
+      element.innerHTML = `
+        <!-- Ikon Silang Merah -->
+        <div class="mx-auto flex items-center justify-center h-16 w-16 rounded-full bg-red-100 mb-4">
+          <svg class="h-10 w-10 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </div>
+        <h3 class="text-lg font-bold text-red-600 mb-2">VERIFIKASI GAGAL</h3>
+        <p class="text-sm text-gray-600 px-4">${pesan}</p>
+        <div class="mt-6 text-xs text-gray-400 border-t border-gray-100 pt-4">
+          Catatan: Harap pastikan Anda memindai kode QR dari domain institusi resmi.
+        </div>
+      `;
+    }
+
+    window.onload = () => jalankanVerifikasi(initialToken);
+  </script>
+</body>
+</html>

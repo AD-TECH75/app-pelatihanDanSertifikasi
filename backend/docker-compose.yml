@@ -1,0 +1,107 @@
+# MODUL 6: Konfigurasi Deployment dengan Docker Compose
+version: '3.8'
+
+services:
+  # Database MySQL untuk Data Web Admin
+  mysql-db:
+    image: mysql:8.0
+    container_name: mysql_server
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: db_web_backend
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/mysql_init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+
+  # Database MongoDB untuk Metadata Sertifikat, Audit Trail & Cold Archive
+  mongo-db:
+    image: mongo:6.0
+    container_name: mongo_server
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+
+  # Redis untuk Antrean Pesan, DLQ & Rate Limiting
+  redis-cache:
+    image: redis:7.0-alpine
+    container_name: redis_server
+    ports:
+      - "6379:6379"
+
+  # Node.js API Server (Modul 2, 7, 10, 13, 16, 18)
+  api-server:
+    build: .
+    container_name: backend_api
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql-db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=db_web_backend
+      - REDIS_URL=redis://redis-cache:6379
+      - MONGO_URI=mongodb://mongo-db:27017/db_certificates
+    depends_on:
+      - mysql-db
+      - mongo-db
+      - redis-cache
+
+  # Background Worker Pembuat PDF (Modul 3 & 8)
+  pdf-worker:
+    build: .
+    container_name: background_worker
+    command: node worker.js
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql-db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=db_web_backend
+      - REDIS_URL=redis://redis-cache:6379
+      - MONGO_URI=mongodb://mongo-db:27017/db_certificates
+    depends_on:
+      - mysql-db
+      - mongo-db
+      - redis-cache
+
+  # Cron Worker Rekonsiliasi Data Harian (Modul 9)
+  reconciliation-worker:
+    build: .
+    container_name: reconciliation_worker
+    command: node cron-reconciliation.js
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql-db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=db_web_backend
+    depends_on:
+      - mysql-db
+
+  # Cron Worker Pengarsipan Data >2 Tahun (Modul 20)
+  archive-worker:
+    build: .
+    container_name: archive_worker
+    command: node archive-worker.js
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=mysql-db
+      - DB_USER=root
+      - DB_PASSWORD=rootpassword
+      - DB_NAME=db_web_backend
+      - MONGO_URI=mongodb://mongo-db:27017/db_certificates
+    depends_on:
+      - mysql-db
+      - mongo-db
+
+volumes:
+  mysql_data:
+  mongo_data:

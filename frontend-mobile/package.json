@@ -1,0 +1,24 @@
+{
+  "name": "com.sertifikasi.app",
+  "displayName": "DaftarSertifikasi",
+  "version": "1.0.0",
+  "description": "Aplikasi Mobile Apache Cordova Pendaftaran Pelatihan & Sertifikasi Offline-First (Modul 4, 12, 15)",
+  "main": "www/index.html",
+  "cordova": {
+    "plugins": {
+      "cordova-sqlite-storage": {},
+      "cordova-plugin-network-information": {},
+      "cordova-plugin-local-notification": {},
+      "cordova-plugin-file-opener2": {}
+    },
+    "platforms": [
+      "android"
+    ]
+  },
+  "devDependencies": {
+    "cordova-android": "^15.1.0",
+    "cordova-plugin-local-notification": "^1.2.3",
+    "cordova-plugin-network-information": "^3.1.0",
+    "cordova-sqlite-storage": "^7.0.0"
+  }
+}
